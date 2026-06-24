@@ -1,74 +1,37 @@
 import { supplierRepository } from './supplier.repository.js';
 import { AppError } from '../../shared/errors/AppError.js';
-import { SORT_FIELDS, SORT_ORDERS } from './supplier.constants.js';
-import { toSupplierDTOList } from './supplier.mapper.js';
 
-const validateUniqueness = async (data, excludeId = null) => {
-  if (data.code) {
-    const existing = await supplierRepository.findByCode(data.code);
-    if (existing && existing.id !== excludeId) {
-      throw new AppError('Supplier code already exists', 409, 'DUPLICATE_CODE');
-    }
-  }
-
-  if (data.gstNumber) {
-    const existing = await supplierRepository.findByGstNumber(data.gstNumber);
-    if (existing && existing.id !== excludeId) {
-      throw new AppError('GST Number already registered', 409, 'DUPLICATE_GST');
-    }
-  }
-
-  if (data.drugLicenseNo) {
-    const existing = await supplierRepository.findByDrugLicenseNo(data.drugLicenseNo);
-    if (existing && existing.id !== excludeId) {
-      throw new AppError('Drug License Number already registered', 409, 'DUPLICATE_DRUG_LICENSE');
-    }
-  }
-};
-
-const generateSupplierCode = async () => {
-  const count = await supplierRepository.countAll();
-  return `SUP-${String(count + 1).padStart(4, '0')}`;
+// Auto-generate supplier code like SUP-001, SUP-002
+const generateCode = async () => {
+  const last = await supplierRepository.getLastCode();
+  if (!last?.code) return 'SUP-001';
+  const num = parseInt(last.code.split('-')[1] || '0', 10) + 1;
+  return `SUP-${String(num).padStart(3, '0')}`;
 };
 
 export const supplierService = {
-  create: async (data, userId) => {
-    if (!data.code) {
-      data.code = await generateSupplierCode();
-    }
-    await validateUniqueness(data);
-    data.createdBy = userId;
-    return supplierRepository.create(data);
-  },
-
   getAll: async (params) => {
-    const page = parseInt(params.page, 10) || 1;
-    const limit = parseInt(params.limit, 10) || 10;
-    const skip = (page - 1) * limit;
+    const page = parseInt(params.page) || 1;
+    const limit = parseInt(params.limit) || 10;
+    const isActive = params.isActive !== undefined
+      ? params.isActive === 'true' || params.isActive === true
+      : undefined;
 
-    const sortBy = SORT_FIELDS.includes(params.sortBy) ? params.sortBy : 'createdAt';
-    const sortOrder = SORT_ORDERS.includes(params.sortOrder) ? params.sortOrder : 'desc';
-
-    let isActiveParsed = undefined;
-    if (params.isActive === 'true' || params.isActive === true) isActiveParsed = true;
-    if (params.isActive === 'false' || params.isActive === false) isActiveParsed = false;
-
-    const { data, total } = await supplierRepository.findAll({
+    const result = await supplierRepository.findAll({
+      page, limit,
       search: params.search,
-      isActive: isActiveParsed,
-      sortBy,
-      sortOrder,
-      skip,
-      take: limit
+      isActive,
+      sortBy: params.sortBy,
+      sortOrder: params.sortOrder
     });
 
     return {
-      suppliers: data,
+      suppliers: result.suppliers,
       pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit) || 1
+        page: result.page,
+        limit: result.limit,
+        total: result.total,
+        totalPages: result.totalPages
       }
     };
   },
@@ -79,66 +42,131 @@ export const supplierService = {
     return supplier;
   },
 
-  update: async (id, data, userId) => {
-    const supplier = await supplierRepository.findById(id);
-    if (!supplier) throw new AppError('Supplier not found', 404, 'NOT_FOUND');
+  create: async (data) => {
+    // Auto-generate code if not provided
+    if (!data.code) {
+      data.code = await generateCode();
+    } else {
+      const existing = await supplierRepository.findByCode(data.code);
+      if (existing) throw new AppError('Supplier code already exists', 409, 'DUPLICATE_CODE');
+    }
+    return supplierRepository.create(data);
+  },
 
-    await validateUniqueness(data, id);
-    data.updatedBy = userId;
+  update: async (id, data) => {
+    const existing = await supplierRepository.findById(id);
+    if (!existing) throw new AppError('Supplier not found', 404, 'NOT_FOUND');
+
+    if (data.code && data.code !== existing.code) {
+      const codeExists = await supplierRepository.findByCode(data.code);
+      if (codeExists) throw new AppError('Supplier code already in use', 409, 'DUPLICATE_CODE');
+    }
 
     return supplierRepository.update(id, data);
   },
 
-  toggleStatus: async (id, isActive, userId) => {
-    const supplier = await supplierRepository.findById(id);
-    if (!supplier) throw new AppError('Supplier not found', 404, 'NOT_FOUND');
-
-    return supplierRepository.update(id, { isActive, updatedBy: userId });
+  toggleStatus: async (id, isActive) => {
+    const existing = await supplierRepository.findById(id);
+    if (!existing) throw new AppError('Supplier not found', 404, 'NOT_FOUND');
+    return supplierRepository.toggleStatus(id, isActive);
   },
 
-  delete: async (id, userId) => {
-    const supplier = await supplierRepository.findById(id);
-    if (!supplier) throw new AppError('Supplier not found', 404, 'NOT_FOUND');
-
-    return supplierRepository.update(id, {
-      isDeleted: true,
-      isActive: false,
-      updatedBy: userId
-    });
+  remove: async (id) => {
+    const existing = await supplierRepository.findById(id);
+    if (!existing) throw new AppError('Supplier not found', 404, 'NOT_FOUND');
+    return supplierRepository.softDelete(id);
   },
 
   getExpiringLicenses: async (days = 30) => {
-    return supplierRepository.findExpiringLicenses(days);
+    return supplierRepository.findExpiringLicenses(parseInt(days));
   },
 
   exportCSV: async (params) => {
-    let isActiveParsed = undefined;
-    if (params.isActive === 'true' || params.isActive === true) isActiveParsed = true;
-    if (params.isActive === 'false' || params.isActive === false) isActiveParsed = false;
-
-    const { data } = await supplierRepository.findAll({
+    const result = await supplierRepository.findAll({
+      page: 1, limit: 10000,
       search: params.search,
-      isActive: isActiveParsed,
-      sortBy: 'name',
-      sortOrder: 'asc'
+      isActive: params.isActive !== undefined
+        ? params.isActive === 'true'
+        : undefined
     });
 
-    const dtos = toSupplierDTOList(data);
-
-    if (dtos.length === 0) return 'No records found';
-
-    const headers = ['Code', 'Name', 'Email', 'Phone', 'GST Number', 'Drug License', 'Expiry Status', 'Days Left'];
-    const rows = dtos.map(s => [
-      s.code,
-      `"${s.name}"`,
-      s.email || '',
-      s.phone || '',
-      s.gstNumber || '',
-      s.drugLicenseNo || '',
-      s.licenseExpiryStatus || '',
-      s.licenseExpiryDaysLeft !== null ? s.licenseExpiryDaysLeft : ''
+    const headers = ['Code','Name','Contact Person','Phone','Email','GST Number','Drug License No','Drug License Expiry','Payment Terms (Days)','City','State','Active'];
+    const rows = result.suppliers.map(s => [
+      s.code, s.name, s.contactPerson || '', s.phone || '', s.email || '',
+      s.gstNumber || '', s.drugLicenseNo || '',
+      s.drugLicenseExpiry ? new Date(s.drugLicenseExpiry).toLocaleDateString() : '',
+      s.paymentTermsDays || '', s.addressCity || '', s.addressState || '',
+      s.isActive ? 'Yes' : 'No'
     ]);
 
-    return [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    return csv;
+  },
+
+  getInvoices: async () => {
+    return supplierRepository.findAllInvoices();
+  },
+
+  createInvoice: async (data) => {
+    const invoice = await supplierRepository.createInvoice({
+      supplierId: data.supplierId,
+      invoiceNumber: data.invoiceNumber,
+      amount: data.amount,
+      remarks: data.remarks || '',
+      status: data.status || 'Unpaid',
+      vehicleNumber: data.vehicleNumber || '',
+      deliveredBy: data.deliveredBy || '',
+      receivedBy: data.receivedBy || '',
+      contactNumber: data.contactNumber || ''
+    });
+
+    await supplierRepository.createLedgerEntry({
+      supplierId: data.supplierId,
+      type: 'Invoice',
+      amount: data.amount,
+      remarks: `Logged invoice ${data.invoiceNumber} (Veh: ${data.vehicleNumber || 'N/A'}): ${data.remarks || 'N/A'}`
+    });
+
+    return invoice;
+  },
+
+  getPayments: async () => {
+    return supplierRepository.findAllPayments();
+  },
+
+  createPayment: async (data) => {
+    const payment = await supplierRepository.createPayment({
+      supplierId: data.supplierId,
+      referenceNumber: data.referenceNumber,
+      amount: data.amount,
+      method: data.method || 'Bank Transfer',
+      remarks: data.remarks || ''
+    });
+
+    await supplierRepository.createLedgerEntry({
+      supplierId: data.supplierId,
+      type: 'Payment',
+      amount: data.amount,
+      remarks: `Recorded payment via ${data.method || 'Bank Transfer'} (Ref: ${data.referenceNumber}): ${data.remarks || 'N/A'}`
+    });
+
+    return payment;
+  },
+
+  getLedger: async () => {
+    return supplierRepository.findAllLedgerEntries();
+  },
+
+  // Purchase Orders
+  getPurchaseOrders: async () => {
+    return supplierRepository.findAllPurchaseOrders();
+  },
+
+  createPurchaseOrder: async (data) => {
+    return supplierRepository.createPurchaseOrder(data);
+  },
+
+  updatePurchaseOrderStatus: async (id, status) => {
+    return supplierRepository.updatePurchaseOrderStatus(id, status);
   }
 };

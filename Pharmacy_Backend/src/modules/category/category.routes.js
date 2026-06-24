@@ -20,8 +20,8 @@ const router = express.Router();
 // Apply authentication to all category routes
 router.use(authenticate);
 
-// Allow access to Admin, Super Admin, Pharmacist, and Store Manager
-const categoryAccessRoles = ['Super Admin', 'Admin', 'Pharmacist', 'Store Manager'];
+// Allow access to Admin, Super Admin, Pharmacy Manager, Pharmacist, and Store Manager
+const categoryAccessRoles = ['Super Admin', 'Admin', 'Pharmacy Manager', 'Pharmacist', 'Store Manager'];
 
 router.post(
   '/',

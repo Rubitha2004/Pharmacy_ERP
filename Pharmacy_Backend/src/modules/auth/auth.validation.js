@@ -19,9 +19,12 @@ export const registerValidation = [
     .withMessage('Password must be at least 6 characters'),
 
   body('roleName')
+    .optional()
+    .trim(),
+
+  body('roleId')
+    .optional()
     .trim()
-    .notEmpty()
-    .withMessage('Role name is required (e.g. Admin, Pharmacist, Cashier)')
 ];
 
 export const loginValidation = [
