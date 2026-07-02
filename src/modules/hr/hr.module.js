@@ -9,7 +9,7 @@ const router = Router();
 router.use(authenticate);
 
 // --- DASHBOARD SUMMARY API (Quick aggregation, we can expand later) ---
-router.get('/dashboard', authorize(['Admin', 'HR Manager']), async (req, res, next) => {
+router.get('/dashboard', authorize('Admin', 'HR Manager'), async (req, res, next) => {
   try {
     const [employees, present, absent, leaves, payrolls] = await Promise.all([
       import('../../config/prisma.js').then(m => m.default.employee.count()),
@@ -33,29 +33,29 @@ router.get('/dashboard', authorize(['Admin', 'HR Manager']), async (req, res, ne
 
 // --- DEPARTMENTS ---
 router.get('/departments', hrController.getDepartments);
-router.post('/departments', authorize(['Admin', 'HR Manager']), hrController.createDepartment);
-router.put('/departments/:id', authorize(['Admin', 'HR Manager']), hrController.updateDepartment);
-router.delete('/departments/:id', authorize(['Admin', 'HR Manager']), hrController.deleteDepartment);
+router.post('/departments', authorize('Admin', 'HR Manager'), hrController.createDepartment);
+router.put('/departments/:id', authorize('Admin', 'HR Manager'), hrController.updateDepartment);
+router.delete('/departments/:id', authorize('Admin', 'HR Manager'), hrController.deleteDepartment);
 
 // --- DESIGNATIONS ---
 router.get('/designations', hrController.getDesignations);
-router.post('/designations', authorize(['Admin', 'HR Manager']), hrController.createDesignation);
-router.put('/designations/:id', authorize(['Admin', 'HR Manager']), hrController.updateDesignation);
-router.delete('/designations/:id', authorize(['Admin', 'HR Manager']), hrController.deleteDesignation);
+router.post('/designations', authorize('Admin', 'HR Manager'), hrController.createDesignation);
+router.put('/designations/:id', authorize('Admin', 'HR Manager'), hrController.updateDesignation);
+router.delete('/designations/:id', authorize('Admin', 'HR Manager'), hrController.deleteDesignation);
 
 // --- EMPLOYEES ---
 router.get('/employees', hrController.getEmployees);
 router.get('/employees/:id', hrController.getEmployeeById);
-router.post('/employees', authorize(['Admin', 'HR Manager']), hrController.createEmployee);
-router.put('/employees/:id', authorize(['Admin', 'HR Manager']), hrController.updateEmployee);
-router.delete('/employees/:id', authorize(['Admin', 'HR Manager']), hrController.deleteEmployee);
+router.post('/employees', authorize('Admin', 'HR Manager'), hrController.createEmployee);
+router.put('/employees/:id', authorize('Admin', 'HR Manager'), hrController.updateEmployee);
+router.delete('/employees/:id', authorize('Admin', 'HR Manager'), hrController.deleteEmployee);
 
 // --- SHIFTS ---
 router.get('/shifts', hrController.getShifts);
-router.post('/shifts', authorize(['Admin', 'HR Manager']), hrController.createShift);
-router.put('/shifts/:id', authorize(['Admin', 'HR Manager']), hrController.updateShift);
-router.delete('/shifts/:id', authorize(['Admin', 'HR Manager']), hrController.deleteShift);
-router.post('/shifts/assign', authorize(['Admin', 'HR Manager']), hrController.assignShift);
+router.post('/shifts', authorize('Admin', 'HR Manager'), hrController.createShift);
+router.put('/shifts/:id', authorize('Admin', 'HR Manager'), hrController.updateShift);
+router.delete('/shifts/:id', authorize('Admin', 'HR Manager'), hrController.deleteShift);
+router.post('/shifts/assign', authorize('Admin', 'HR Manager'), hrController.assignShift);
 
 // --- ATTENDANCE ---
 // Pharmacist / Store Manager can check in/out themselves
@@ -66,15 +66,15 @@ router.get('/attendance', hrController.getAttendance);
 // --- LEAVES ---
 router.post('/leaves', hrController.applyLeave);
 router.get('/leaves', hrController.getLeaves);
-router.put('/leaves/:id/status', authorize(['Admin', 'HR Manager']), hrController.updateLeaveStatus);
+router.put('/leaves/:id/status', authorize('Admin', 'HR Manager'), hrController.updateLeaveStatus);
 
 // --- PAYROLL ---
-router.post('/payrolls', authorize(['Admin', 'HR Manager']), hrController.generatePayroll);
+router.post('/payrolls', authorize('Admin', 'HR Manager'), hrController.generatePayroll);
 router.get('/payrolls', hrController.getPayrolls);
 router.get('/payrolls/:id', hrController.getPayrollById);
 
 // --- DOCUMENTS ---
-router.post('/documents', authorize(['Admin', 'HR Manager']), hrController.uploadDocument);
-router.delete('/documents/:id', authorize(['Admin', 'HR Manager']), hrController.deleteDocument);
+router.post('/documents', authorize('Admin', 'HR Manager'), hrController.uploadDocument);
+router.delete('/documents/:id', authorize('Admin', 'HR Manager'), hrController.deleteDocument);
 
 export { router as hrRoutes };

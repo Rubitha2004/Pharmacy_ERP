@@ -10,9 +10,17 @@ export const hrService = {
     const existing = await hrRepository.findEmployees();
     if (existing.some(e => e.empCode === data.empCode)) throw new AppError('Employee Code already exists', 400);
     if (existing.some(e => e.email === data.email)) throw new AppError('Email already exists', 400);
+    
+    if (data.departmentId === '') data.departmentId = null;
+    if (data.designationId === '') data.designationId = null;
+    
     return hrRepository.createEmployee(data);
   },
-  updateEmployee: async (id, data) => hrRepository.updateEmployee(id, data),
+  updateEmployee: async (id, data) => {
+    if (data.departmentId === '') data.departmentId = null;
+    if (data.designationId === '') data.designationId = null;
+    return hrRepository.updateEmployee(id, data);
+  },
   deleteEmployee: async (id) => hrRepository.deleteEmployee(id),
 
   // Departments & Designations

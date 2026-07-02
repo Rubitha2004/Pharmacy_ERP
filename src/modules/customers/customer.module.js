@@ -15,12 +15,20 @@ const customerRepo = {
     return prisma.customer.findMany({ where, orderBy: { name: 'asc' } });
   },
   findById: async (id) => prisma.customer.findFirst({ where: { id: parseInt(id), isDeleted: false } }),
+  findByMobile: async (mobile) => prisma.customer.findFirst({ where: { phone: mobile, isDeleted: false } }),
   update: async (id, data) => prisma.customer.update({ where: { id: parseInt(id) }, data })
 };
 
 export const customerController = {
   getAll: async (req, res, next) => {
     try { const d = await customerRepo.findAll(req.query); res.json({ success: true, data: d }); } catch (e) { next(e); }
+  },
+  getByMobile: async (req, res, next) => {
+    try {
+      const c = await customerRepo.findByMobile(req.params.mobile);
+      if (!c) return res.json({ success: true, data: null }); // Don't throw error if not found, just return null for POS to handle
+      res.json({ success: true, data: c });
+    } catch (e) { next(e); }
   },
   getById: async (req, res, next) => {
     try {
